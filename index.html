@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seletor de Perfis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="hw">
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div>
+  <div><h1>Seletor de Perfis</h1><div class="sub">Importe, defina o objetivo e consulte com economia</div></div>
+  <div class="sp"></div>
+  <div class="chip cloud wait" id="cloudChip">Nuvem: conectando…</div>
+  <div class="chip" id="quotaChip">Consultas: 0 / 500</div>
+  <button class="icon-btn" id="btnCfg" title="Configurações da API" aria-label="Configurações">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+</div></header>
+
+<nav id="nav">
+  <button data-t="dados" class="on">1 · Dados<span class="badge" id="bgRows" style="display:none"></span></button>
+  <button data-t="obj">2 · Objetivo e consulta</button>
+  <button data-t="res">3 · Resultados<span class="badge" id="bgRes" style="display:none"></span></button>
+</nav>
+
+<main>
+<!-- DADOS -->
+<section class="tab on" id="t-dados">
+  <div class="card">
+    <h2>Importar planilha</h2>
+    <p class="d">Excel (.xlsx, .xls) ou CSV. As colunas são reconhecidas pelo cabeçalho (DOCUMENTO, NOME, LOGRADOURO, NUMERO, CEP, CIDADE, DDD, TELEFONE, UF…).</p>
+    <div class="drop" id="drop">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+      <b id="dropTitle">Clique ou arraste o arquivo aqui</b><span id="dropSub">Aceita mais de 30 mil linhas</span>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+  </div>
+  <div id="dataArea" style="display:none">
+    <div class="stats">
+      <div class="stat"><small>Linhas lidas</small><div id="sTot">0</div></div>
+      <div class="stat"><small>Documentos válidos</small><div id="sVal">0</div></div>
+      <div class="stat"><small>Inválidos / duplicados</small><div id="sInv">0</div></div>
+      <div class="stat"><small>Provável masculino</small><div id="sPM">0</div></div>
+      <div class="stat"><small>Provável feminino</small><div id="sPF">0</div></div>
+      <div class="stat"><small>Já consultados</small><div id="sCons">0</div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <div style="flex:1;min-width:200px"><input type="text" id="q" placeholder="Buscar por nome, documento, cidade…"></div>
+        <select id="fSex" style="width:auto"><option value="">Todos os sexos (pelo nome)</option><option value="M">Provável masculino</option><option value="F">Provável feminino</option><option value="?">Indefinido</option></select>
+        <select id="fUF" style="width:auto"><option value="">Todas as UF</option></select>
+        <select id="fSt" style="width:auto"><option value="">Todos</option><option value="n">Não consultados</option><option value="c">Consultados</option></select>
+      </div>
+      <div class="tbwrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="pg"><span id="pgInfo"></span><button class="btn s" id="pgPrev">‹</button><button class="btn s" id="pgNext">›</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- OBJETIVO -->
+<section class="tab" id="t-obj">
+  <div class="card">
+    <h2>Objetivo</h2>
+    <p class="d">Defina quantas pessoas de cada sexo você precisa e a faixa de idade de cada um.</p>
+    <div class="grid g2">
+      <div class="goal m"><h3>♂ Homens</h3>
+        <div class="grid g4" style="grid-template-columns:1fr 1fr 1fr">
+          <div><label>Quantidade</label><input type="number" id="mQty" min="0" value="50"></div>
+          <div><label>Idade de</label><input type="number" id="mMin" min="0" max="120" value="30"></div>
+          <div><label>até</label><input type="number" id="mMax" min="0" max="120" value="50"></div>
+        </div>
+        <div class="bar m" style="margin-top:14px"><i id="mBar"></i></div><div class="hint" id="mTxt">0 de 50</div>
+      </div>
+      <div class="goal f"><h3>♀ Mulheres</h3>
+        <div class="grid g4" style="grid-template-columns:1fr 1fr 1fr">
+          <div><label>Quantidade</label><input type="number" id="fQty" min="0" value="50"></div>
+          <div><label>Idade de</label><input type="number" id="fMin" min="0" max="120" value="30"></div>
+          <div><label>até</label><input type="number" id="fMax" min="0" max="120" value="50"></div>
+        </div>
+        <div class="bar f" style="margin-top:14px"><i id="fBar"></i></div><div class="hint" id="fTxt">0 de 50</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Estratégia para economizar consultas</h2>
+    <div class="grid" style="gap:10px;margin-top:10px">
+      <label class="sw"><input type="checkbox" id="optSex" checked> Consultar só quem tem nome provável do sexo que ainda falta (nomes indefinidos também entram)</label>
+      <label class="sw"><input type="checkbox" id="optRand"> Embaralhar a ordem da fila (em vez de seguir a ordem da planilha)</label>
+      <label class="sw"><input type="checkbox" id="optSkip" checked> Não gastar consulta com documentos inválidos, duplicados ou já consultados</label>
+    </div>
+    <div class="hint" style="margin-top:10px">A pré-classificação pelo nome é só uma estimativa para escolher quem consultar primeiro. O sexo final vem da API quando ela informar; senão, do nome.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <button class="btn p" id="btnRun">▶ Consultar API</button>
+      <button class="btn d" id="btnStop" disabled>■ Parar</button>
+      <div class="sp"></div>
+      <div id="runInfo" class="hint">Parado</div>
+    </div>
+    <div class="bar"><i id="runBar"></i></div>
+    <div class="hint" id="runTxt" style="margin:6px 0 14px">Consultas desta rodada: 0</div>
+    <div class="log" id="log"></div>
+  </div>
+</section>
+
+<!-- RESULTADOS -->
+<section class="tab" id="t-res">
+  <div class="card">
+    <div class="row">
+      <div><h2>Listas separadas</h2><p class="d" style="margin:0">Quem se encaixou no perfil, já separado por sexo.</p></div>
+      <div class="sp"></div>
+      <button class="btn s" id="btnCsv">Baixar CSV</button>
+      <button class="btn p" id="btnXlsx">Baixar Excel</button>
+    </div>
+  </div>
+  <div class="cols">
+    <div class="card"><div class="lh"><h2>♂ Homens</h2><span class="tag M" id="cM">0</span></div><div class="tbwrap" style="max-height:480px"><table id="tM"></table></div></div>
+    <div class="card"><div class="lh"><h2>♀ Mulheres</h2><span class="tag F" id="cF">0</span></div><div class="tbwrap" style="max-height:480px"><table id="tF"></table></div></div>
+  </div>
+  <div class="card"><div class="lh"><h2>Histórico de consultas</h2><span class="hint">fora do perfil, erros e não encontrados</span></div><div class="tbwrap" style="max-height:360px"><table id="tH"></table></div></div>
+</section>
+</main>
+
+<!-- CONFIG -->
+<div class="modal" id="modal"><div class="box">
+  <h2>Configurações da API</h2>
+  <div class="grid" style="gap:14px">
+    <div><label>Chave da API</label><input type="password" id="cKey" placeholder="Cole sua chave aqui" autocomplete="off"></div>
+    <div><label>URL da consulta</label><input type="text" id="cUrl"><div class="hint">Use <b>{doc}</b> onde entra o CPF (só números).</div></div>
+    <div class="grid g2">
+      <div><label>Nome do cabeçalho da chave</label><input type="text" id="cHdr"></div>
+      <div><label>Intervalo entre consultas (ms)</label><input type="number" id="cDelay" min="0"></div>
+    </div>
+    <div class="grid g2">
+      <div><label>Limite total de consultas</label><input type="number" id="cLimit" min="1"></div>
+      <div><label>Consultas já usadas</label><input type="number" id="cUsed" min="0"></div>
+    </div>
+    <div class="row">
+      <button class="btn s" id="btnClear">Limpar histórico salvo</button>
+    </div>
+    <div class="hint">Os dados ficam salvos só neste navegador. A chave nunca sai do seu computador, exceto nas chamadas à API.</div>
+  </div>
+  <div class="row" style="margin-top:18px;justify-content:flex-end">
+    <button class="btn s" id="cCancel">Cancelar</button><button class="btn p" id="cSave">Salvar</button>
+  </div>
+</div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
