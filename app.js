@@ -83,11 +83,9 @@ async function load(f){
       const sx=kSex?normSex(r[kSex]):'';
       return{i,doc:d,nome,raw:r,status,pred:sx||guess(nome),predSrc:sx?'planilha':'nome'};
     });
-    $('dropTitle').textContent=f.name;$('dropSub').textContent=fmt(rows.length)+' linhas carregadas · clique para trocar o arquivo';
-    fillUF();$('dataArea').style.display='block';
-    $('bgRows').style.display='inline';$('bgRows').textContent=fmt(rows.length);
-    page=0;applyFilters();stats();
+    showData(f.name);
     if(inv)log(`${fmt(inv)} linhas com documento inválido ou duplicado (não serão consultadas).`,'y');
+    DB.save({name:f.name,cols,rows}).then(ok=>{if(!ok)log('Não foi possível guardar a planilha neste navegador (ela sumirá ao recarregar).','y')});
   }catch(err){
     $('dropTitle').textContent='Erro ao ler o arquivo';$('dropSub').textContent=err.message;
   }
@@ -273,8 +271,31 @@ $('btnClear').onclick=()=>{
   results=[];consulted=new Set();LS.set('sp_results',results);cloud.clear();renderGoals();stats();applyFilters();renderResults();$('modal').classList.remove('on');
 };
 
+
+/* ---------- planilha persistente (IndexedDB) ---------- */
+const DB={
+  open(){return new Promise((res,rej)=>{const q=indexedDB.open('leandro_consultas',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+  async save(v){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,'planilha');t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)})}catch(e){return false}},
+  async get(){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get('planilha');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}}
+};
+function showData(name,restored){
+  $('dropTitle').textContent=name;
+  $('dropSub').textContent=fmt(rows.length)+(restored?' linhas recuperadas deste navegador · clique para trocar o arquivo':' linhas carregadas · clique para trocar o arquivo');
+  fillUF();$('dataArea').style.display='block';
+  $('bgRows').style.display='inline';$('bgRows').textContent=fmt(rows.length);
+  page=0;applyFilters();stats();
+}
+async function restoreData(){
+  const d=await DB.get();if(!d||!d.rows||!d.rows.length)return;
+  rows=d.rows;cols=d.cols;
+  showData(d.name,true);
+  log(`Planilha "${d.name}" recuperada (${fmt(rows.length)} linhas). Quem já foi consultado continua marcado e não será consultado de novo.`,'y');
+}
+
 renderQuota();renderGoals();
 if(results.length)log(`${results.length} consultas anteriores recuperadas deste navegador.`,'y');
+
+restoreData();
 
 /* ---------- nuvem (Firebase) ---------- */
 let syncT=null;
@@ -293,6 +314,6 @@ cloud.onStatus((k,t)=>{const c=$('cloudChip');c.textContent=t;c.className='chip 
     const g=d.state.goal;
     if(g)for(const [s,p] of [['M','m'],['F','f']])if(g[s]){$(p+'Qty').value=g[s].qty;$(p+'Min').value=g[s].min;$(p+'Max').value=g[s].max}
   }
-  renderQuota();renderGoals();stats();
+  renderQuota();renderGoals();stats();if(rows.length)applyFilters();
   if(results.length)log(`${results.length} consultas sincronizadas com a nuvem.`,'y');
 })();
