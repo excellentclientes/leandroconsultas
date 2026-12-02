@@ -236,22 +236,36 @@ function renderResults(){
   listTable($('tM'),M,false);listTable($('tF'),F,false);
   listTable($('tH'),results.filter(r=>!r.lista).slice().reverse(),true);
 }
+const EXP_COLS=['DOCUMENTO','NOME','LOGRADOURO','NUMERO','CEP','CIDADE','DDD','TELEFONE','UF'];
+function expRow(r){
+  const row=rows.find(x=>x.doc===r.doc),o={};
+  const get=c=>{if(row){const k=Object.keys(row.raw).find(k=>norm(k)===c);if(k&&row.raw[k]!=='')return row.raw[k]}return ''};
+  for(const c of EXP_COLS){
+    let v=get(c);
+    if(!v&&c==='DOCUMENTO')v=r.doc;
+    if(!v&&c==='NOME')v=r.nome;
+    o[c]=v;
+    if(c==='NOME')o['SEXO']=r.lista==='M'?'Masculino':r.lista==='F'?'Feminino':'';
+  }
+  o['DATA NASCIMENTO']=r.nasc;o['IDADE']=r.idade;
+  return o;
+}
 function dataset(){
-  const base=r=>{const row=rows.find(x=>x.doc===r.doc);return Object.assign({},row?row.raw:{DOCUMENTO:r.doc,NOME:r.nome},{'DATA NASCIMENTO':r.nasc,IDADE:r.idade})};
-  return{M:listOf('M').map(base),F:listOf('F').map(base),H:results.filter(r=>!r.lista).map(r=>({DOCUMENTO:r.doc,NOME:r.nome,NASCIMENTO:r.nasc,IDADE:r.idade,RESULTADO:r.obs||r.status}))};
+  const M=listOf('M').map(expRow),F=listOf('F').map(expRow);
+  return{M,F,ALL:[...M,...F],H:results.filter(r=>!r.lista).map(r=>({DOCUMENTO:r.doc,NOME:r.nome,NASCIMENTO:r.nasc,IDADE:r.idade,RESULTADO:r.obs||r.status}))};
 }
 $('btnXlsx').onclick=()=>{
-  const d=dataset();if(!d.M.length&&!d.F.length&&!d.H.length){alert('Ainda não há resultados.');return}
+  const d=dataset();if(!d.ALL.length&&!d.H.length){alert('Ainda não há resultados.');return}
   const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.ALL),'Lista');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.M),'Homens');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.F),'Mulheres');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.H),'Historico');
   XLSX.writeFile(wb,'listas-selecionadas.xlsx');
 };
 $('btnCsv').onclick=()=>{
-  const d=dataset();if(!d.M.length&&!d.F.length){alert('Ainda não há resultados.');return}
-  const all=[...d.M.map(r=>({SEXO:'M',...r})),...d.F.map(r=>({SEXO:'F',...r}))];
-  const csv='\ufeff'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(all),{FS:';'});
+  const d=dataset();if(!d.ALL.length){alert('Ainda não há resultados.');return}
+  const csv='\ufeff'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(d.ALL),{FS:';'});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='listas-selecionadas.csv';a.click();
 };
 
